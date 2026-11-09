@@ -844,7 +844,7 @@
     if(phone.value.replace(/\D/g,'').length<10){err.textContent='Please enter a 10-digit phone number.';err.hidden=false;phone.focus();return}
     const fd=new FormData(form), data={};
     for(const [k,v] of fd){ if(k==='interest') data.interest=(data.interest?data.interest+', ':'')+v; else data[k]=v }
-    Object.assign(data,{_subject:'New lead from ListwithRob.com: '+data.name,_template:'table',_captcha:'false',_replyto:data.email});
+    Object.assign(data,{_subject:'New lead from ListwithRob.com: '+data.name,_template:'table',_captcha:'false',_replyto:data.email,_cc:'joe@listwithrob.com'});
     btn.disabled=true; btn.textContent='Sending…';
     try{
       const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
