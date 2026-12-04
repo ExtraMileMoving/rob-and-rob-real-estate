@@ -731,7 +731,7 @@
 </main>
 
 <!-- LEAD FORM: one template, stamped into the Contact section and the pop-up.
-     Submissions are emailed to Rob through FormSubmit (see LEAD_ENDPOINT in the script). -->
+     Submissions are emailed to Rob through Web3Forms (see LEAD_ENDPOINT and WEB3FORMS_KEY in the script). -->
 <template id="lead-form-tpl">
   <form class="lead-form" novalidate>
     <div class="row">
@@ -767,7 +767,7 @@
       <input type="checkbox" name="sms_call_consent" value="Yes">
       <span>I agree to receive calls and text messages from Robert McClelland, REALTOR® with eXp Realty, at the number provided about my real estate inquiry, including messages sent using automated technology. Consent is not a condition of any purchase or service. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. See my <a href="privacy.html">Privacy Policy</a>.</span>
     </label>
-    <input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <input class="hp" type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="form-error" role="alert" hidden></p>
     <button class="btn btn-primary" type="submit">Have Rob reach out</button>
     <p class="form-note">Rob will reach out personally, usually the same day. Your information is only used to respond to you. No spam, ever.</p>
@@ -831,8 +831,9 @@
   toggle.addEventListener('click',()=>{const o=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',o)});
   menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.classList.remove('open');toggle.setAttribute('aria-expanded',false)}));
 
-  // Lead form: stamp the template into each slot, submit by email via FormSubmit
-  const LEAD_ENDPOINT='https://formsubmit.co/ajax/rob@listwithrob.com';
+  // Lead form: stamp the template into each slot, submit by email via Web3Forms (delivers to rob@listwithrob.com)
+  const LEAD_ENDPOINT='https://api.web3forms.com/submit';
+  const WEB3FORMS_KEY='2de75165-3166-4f7c-ac06-c67e11221cc2';
   const tpl=document.getElementById('lead-form-tpl').innerHTML;
   document.querySelectorAll('.lead-slot').forEach(slot=>{slot.innerHTML=tpl.replaceAll('{p}',slot.dataset.prefix)});
   document.querySelectorAll('.lead-form').forEach(form=>form.addEventListener('submit',async e=>{
@@ -844,7 +845,9 @@
     if(phone.value.replace(/\D/g,'').length<10){err.textContent='Please enter a 10-digit phone number.';err.hidden=false;phone.focus();return}
     const fd=new FormData(form), data={};
     for(const [k,v] of fd){ if(k==='interest') data.interest=(data.interest?data.interest+', ':'')+v; else data[k]=v }
-    Object.assign(data,{_subject:'New lead from ListwithRob.com: '+data.name,_template:'table',_captcha:'false',_replyto:data.email,_cc:'joe@listwithrob.com'});
+    if(data.botcheck) return; // spam bot filled the hidden box
+    delete data.botcheck;
+    Object.assign(data,{access_key:WEB3FORMS_KEY,subject:'New lead from ListwithRob.com: '+data.name,from_name:'ListwithRob.com',replyto:data.email});
     btn.disabled=true; btn.textContent='Sending…';
     try{
       const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
