@@ -731,7 +731,7 @@
 </main>
 
 <!-- LEAD FORM: one template, stamped into the Contact section and the pop-up.
-     Submissions are emailed to Rob through Web3Forms (see LEAD_ENDPOINT and WEB3FORMS_KEY in the script). -->
+     Submissions are emailed to Rob through Web3Forms, with FormSubmit as a backup (see sendLead in the script). -->
 <template id="lead-form-tpl">
   <form class="lead-form" novalidate>
     <div class="row">
@@ -831,11 +831,29 @@
   toggle.addEventListener('click',()=>{const o=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',o)});
   menu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{menu.classList.remove('open');toggle.setAttribute('aria-expanded',false)}));
 
-  // Lead form: stamp the template into each slot, submit by email via Web3Forms (delivers to rob@listwithrob.com)
-  const LEAD_ENDPOINT='https://api.web3forms.com/submit';
+  // Lead form: stamp the template into each slot, then email the lead to rob@listwithrob.com.
+  // Tries Web3Forms first; if it fails or takes too long, falls back to FormSubmit (which also CCs joe@).
+  const WEB3FORMS_URL='https://api.web3forms.com/submit';
   const WEB3FORMS_KEY='2de75165-3166-4f7c-ac06-c67e11221cc2';
+  const FORMSUBMIT_URL='https://formsubmit.co/ajax/rob@listwithrob.com';
   const tpl=document.getElementById('lead-form-tpl').innerHTML;
   document.querySelectorAll('.lead-slot').forEach(slot=>{slot.innerHTML=tpl.replaceAll('{p}',slot.dataset.prefix)});
+  // POST that gives up after `ms` instead of hanging on "Sending…"
+  async function postJSONReply(url,opts,ms){
+    const c=new AbortController(), t=setTimeout(()=>c.abort(),ms);
+    try{ const r=await fetch(url,{...opts,method:'POST',signal:c.signal}); const j=await r.json().catch(()=>({})); return r.ok&&String(j.success)==='true'; }
+    catch(_){ return false } finally{ clearTimeout(t) }
+  }
+  async function sendLead(data){
+    const subject='New lead from ListwithRob.com: '+data.name;
+    // 1) Web3Forms, sent as plain form data so the browser skips the CORS pre-check
+    const body=new FormData(); for(const k in data) body.append(k,data[k]);
+    body.append('access_key',WEB3FORMS_KEY); body.append('subject',subject); body.append('from_name','ListwithRob.com'); body.append('replyto',data.email);
+    if(await postJSONReply(WEB3FORMS_URL,{headers:{Accept:'application/json'},body},15000)) return true;
+    // 2) Backup: FormSubmit
+    const fs={...data,_subject:subject,_template:'table',_captcha:'false',_replyto:data.email,_cc:'joe@listwithrob.com'};
+    return postJSONReply(FORMSUBMIT_URL,{headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(fs)},15000);
+  }
   document.querySelectorAll('.lead-form').forEach(form=>form.addEventListener('submit',async e=>{
     e.preventDefault();
     const err=form.querySelector('.form-error'), btn=form.querySelector('button[type=submit]');
@@ -847,14 +865,9 @@
     for(const [k,v] of fd){ if(k==='interest') data.interest=(data.interest?data.interest+', ':'')+v; else data[k]=v }
     if(data.botcheck) return; // spam bot filled the hidden box
     delete data.botcheck;
-    Object.assign(data,{access_key:WEB3FORMS_KEY,subject:'New lead from ListwithRob.com: '+data.name,from_name:'ListwithRob.com',replyto:data.email});
     btn.disabled=true; btn.textContent='Sending…';
     try{
-      // Sent as plain form data (no JSON header) so the browser skips the CORS pre-check
-      const body=new FormData(); for(const k in data) body.append(k,data[k]);
-      const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{Accept:'application/json'},body});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok||String(j.success)!=='true') throw new Error(j.message||'send failed');
+      if(!await sendLead(data)) throw new Error('send failed');
       const first=(data.name||'').trim().split(' ')[0];
       form.outerHTML='<div class="form-success"><div class="check">✓</div><h3>Thanks'+(first?', '+first.replace(/[<>&"]/g,''):'')+'!</h3><p>Rob got your info and will reach out soon. Need him now? Call or text <a href="tel:+17342552140">(734) 255-2140</a>.</p></div>';
     }catch(_){
