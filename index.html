@@ -850,7 +850,9 @@
     Object.assign(data,{access_key:WEB3FORMS_KEY,subject:'New lead from ListwithRob.com: '+data.name,from_name:'ListwithRob.com',replyto:data.email});
     btn.disabled=true; btn.textContent='Sending…';
     try{
-      const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});
+      // Sent as plain form data (no JSON header) so the browser skips the CORS pre-check
+      const body=new FormData(); for(const k in data) body.append(k,data[k]);
+      const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{Accept:'application/json'},body});
       const j=await r.json().catch(()=>({}));
       if(!r.ok||String(j.success)!=='true') throw new Error(j.message||'send failed');
       const first=(data.name||'').trim().split(' ')[0];
